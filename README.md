@@ -1,28 +1,31 @@
 # Scanner for macOS
 
-ディスクの使用状況をサンバースト図で表示する macOS アプリです。
-Steffen Gerlach 氏の Windows 用フリーウェア [Scanner](http://www.steffengerlach.de/freeware/) の機能を参考に、Swift / AppKit で一から実装しています(本家のコードや画像は含みません)。
+A macOS app that shows disk usage as a sunburst chart.
+It is modeled on the features of [Scanner](http://www.steffengerlach.de/freeware/), the Windows freeware by Steffen Gerlach, and written from scratch in Swift / AppKit. It contains no code or images from the original.
 
-## ビルド
+## Building
 
-Xcode は不要で、Command Line Tools だけでビルドできます。
+Xcode is not required; the Command Line Tools are enough.
 
-    scripts/build-app.sh   # build/Scanner.app を作成
-    scripts/test.sh        # テスト
+    scripts/build-app.sh   # creates build/Scanner.app
+    scripts/test.sh        # runs the tests
 
-## 使い方
+## Usage
 
-- 左のボリューム名をクリック、「フォルダを選択…」、またはフォルダのドロップでスキャン
-- マウスを重ねるとパス、サイズ、ファイル数を表示
-- フォルダをクリックすると拡大、「上へ」ボタン(⌘↑)か中央の円をクリックすると上の階層へ(スキャンを始めたフォルダより上は、親フォルダを読み込んで表示。中止すると元の表示に戻る)
-- 右クリックで、開く / Finder に表示 / パスをコピー / 図から隠す / ゴミ箱に入れる / 完全に削除
+The interface is available in English and Japanese. It follows the system language by default; to change it, choose Scanner > Language (言語). The window and menus switch immediately, and standard macOS panels follow the next time you open the app.
 
-色の濃い区画がフォルダ、淡い区画がファイルです。中央の円のピンクは空き容量、灰色の区画は、使用中でもファイルとして見えない容量(スナップショット、他のシステム領域、読めない場所など)です。
+- To scan, click a volume name on the left, choose a folder, or drop a folder on the window.
+- Hover over a segment to see its path, size, and file count.
+- Click a folder to zoom in. Click the Up button (⌘↑) or the center circle to go up one level.
+- Going above the folder where the scan started scans the parent folder. If you cancel that scan, the previous view comes back.
+- Right-click an item to open it, show it in Finder, copy its path, hide it from the chart, move it to the Trash, or delete it permanently.
 
-## 仕様
+Folders are drawn in stronger colors and files in paler ones. When a whole volume is shown, the pink part of the center circle is free space. The gray segment is space that is in use but not visible as files, such as snapshots, other system areas, and unreadable locations.
 
-- サイズは論理サイズではなく、ディスク上の割り当てサイズです。
-- ハードリンクは 1 回だけ数えます。APFS のクローンは区別できないため重複して数えます。
-- シンボリックリンクはたどらず、別ボリュームには入りません。
-- 全体の 0.12% 未満の項目は図に描きません(合計には含みます)。
-- すべてのフォルダを読むには、「システム設定 > プライバシーとセキュリティ > フルディスクアクセス」で許可が必要です。署名が ad-hoc のため、ビルドし直すと再度許可が必要になることがあります。
+## Details
+
+- Sizes are the space allocated on disk, not logical file sizes.
+- Hard links are counted once. APFS clones cannot be told apart, so they are counted more than once.
+- Symbolic links are not followed, and scans do not cross into other volumes.
+- Items smaller than 0.12% of the total are not drawn, but they are included in the totals.
+- Reading every folder requires Full Disk Access (System Settings > Privacy & Security > Full Disk Access). The app is ad-hoc signed, so you may need to grant access again after rebuilding.

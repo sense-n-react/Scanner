@@ -1,4 +1,5 @@
 import AppKit
+import ScannerCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let main = MainWindowController()
@@ -19,6 +20,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = urls.first(where: { $0.hasDirectoryPath }) { main.scan(path: url.path) }
     }
 
+    /// どちらの言語が表示されていても見つけられるよう、項目名は両方の言語で出す。
+    private func languageItem() -> NSMenuItem {
+        let menu = NSMenu()
+        let selection = AppLanguage.selection
+        let choices: [(String, Language?)] = [
+            (L("システムに合わせる", "Use System Language"), nil), ("日本語", .ja), ("English", .en),
+        ]
+        for (title, language) in choices {
+            let i = NSMenuItem(title: title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = language?.rawValue
+            i.state = language == selection ? .on : .off
+            menu.addItem(i)
+        }
+        let top = NSMenuItem(title: L("言語 (Language)", "Language (言語)"), action: nil, keyEquivalent: "")
+        top.submenu = menu
+        return top
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        AppLanguage.select((sender.representedObject as? String).flatMap(Language.init(rawValue:)))
+        NSApp.mainMenu = makeMenu()
+        main.languageChanged()
+    }
+
     private func makeMenu() -> NSMenu {
         func item(_ title: String, _ action: Selector, _ key: String = "",
                   _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -37,25 +63,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typealias W = MainWindowController
         let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
         add("Scanner", [
-            item("Scanner について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item(L("Scanner について", "About Scanner"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Scanner を隠す", #selector(NSApplication.hide(_:)), "h"),
-            item("Scanner を終了", #selector(NSApplication.terminate(_:)), "q"),
-        ])
-        add("ファイル", [
-            item("フォルダを選択…", #selector(W.chooseFolder(_:)), "o"),
-            item("再スキャン", #selector(W.rescan(_:)), "r"),
-            item("スキャンを中止", #selector(W.cancelScan(_:)), "."),
+            languageItem(),
             .separator(),
-            item("ウインドウを閉じる", #selector(NSWindow.performClose(_:)), "w"),
+            item(L("Scanner を隠す", "Hide Scanner"), #selector(NSApplication.hide(_:)), "h"),
+            item(L("Scanner を終了", "Quit Scanner"), #selector(NSApplication.terminate(_:)), "q"),
         ])
-        add("表示", [
-            item("上のフォルダへ", #selector(W.goUp(_:)), up),
-            item("全ボリュームの一覧", #selector(W.showSummary(_:)), "0"),
-            item("隠した項目をすべて戻す", #selector(W.unhideAll(_:)), "u", [.command, .shift]),
+        add(L("ファイル", "File"), [
+            item(L("フォルダを選択…", "Choose Folder…"), #selector(W.chooseFolder(_:)), "o"),
+            item(L("再スキャン", "Rescan"), #selector(W.rescan(_:)), "r"),
+            item(L("スキャンを中止", "Stop Scanning"), #selector(W.cancelScan(_:)), "."),
+            .separator(),
+            item(L("ウインドウを閉じる", "Close Window"), #selector(NSWindow.performClose(_:)), "w"),
         ])
-        add("ウインドウ", [
-            item("しまう", #selector(NSWindow.performMiniaturize(_:)), "m"),
+        add(L("表示", "View"), [
+            item(L("上のフォルダへ", "Enclosing Folder"), #selector(W.goUp(_:)), up),
+            item(L("全ボリュームの一覧", "All Volumes"), #selector(W.showSummary(_:)), "0"),
+            item(L("隠した項目をすべて戻す", "Show All Hidden Items"), #selector(W.unhideAll(_:)), "u", [.command, .shift]),
+        ])
+        add(L("ウインドウ", "Window"), [
+            item(L("しまう", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
         ])
         return bar
     }

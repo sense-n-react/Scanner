@@ -97,3 +97,11 @@ private func duBytes(_ path: String) throws -> Int64 {
     #expect(r.root.fileCount > 1000)
     #expect(r.root.size == (try duBytes("/usr/share")))
 }
+
+@Test func languageResolution() {
+    #expect(Language.resolve(["ja-JP", "en-JP"]) == .ja)
+    #expect(Language.resolve(["en"]) == .en)
+    #expect(Language.resolve(["fr-FR", "ja"]) == .ja)
+    #expect(Language.resolve(["fr-FR"]) == .en)
+    #expect(Language.resolve([]) == .en)
+}
