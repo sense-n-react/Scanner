@@ -37,3 +37,7 @@ Folders are drawn in stronger colors and files in paler ones. When a whole volum
 - Symbolic links are not followed, and scans do not cross into other volumes.
 - Items smaller than 0.12% of the total are not drawn, but they are included in the totals.
 - Reading every folder requires Full Disk Access (System Settings > Privacy & Security > Full Disk Access). The app is ad-hoc signed, so you may need to grant access again after rebuilding.
+
+## License
+
+[MIT](LICENSE)
