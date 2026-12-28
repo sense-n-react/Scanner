@@ -11,7 +11,6 @@
 <key>CFBundleDevelopmentRegion</key><string>ja</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>ゴミ箱を空にするために Finder を操作します。</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Folder</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>

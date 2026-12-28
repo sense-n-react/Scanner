@@ -31,6 +31,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     private let volumeStack = NSStackView()
     private let warningButton = NSButton()
     private var rescanButton: NSButton!
+    private var upButton: NSButton!
 
     init() {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660),
@@ -91,13 +92,11 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
 
         let summary = button("全ボリューム", "chart.pie", #selector(showSummary(_:)))
         rescanButton = button("再スキャン", "arrow.clockwise", #selector(rescan(_:)))
-        let right = NSStackView(views: [
-            button("フォルダを選択…", "folder", #selector(chooseFolder(_:))),
-            button("アプリを整理", "square.grid.2x2", #selector(openApplications(_:))),
-            button("ゴミ箱を空にする…", "trash", #selector(emptyTrash(_:))),
-        ])
-        right.orientation = .vertical
-        right.alignment = .trailing
+        upButton = button("上へ", "arrow.up", #selector(goUp(_:)))
+        upButton.toolTip = "ひとつ上のフォルダへ戻る(⌘↑)"
+        upButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        upButton.setContentHuggingPriority(.required, for: .horizontal)
+        let right = button("フォルダを選択…", "folder", #selector(chooseFolder(_:)))
 
         warningButton.isBordered = false
         warningButton.target = self
@@ -105,14 +104,16 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         warningButton.contentTintColor = .systemOrange
         warningButton.isHidden = true
 
-        for v in [pathLabel, left, right, chart, summary, rescanButton!, warningButton] as [NSView] {
+        for v in [upButton!, pathLabel, left, right, chart, summary, rescanButton!, warningButton] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
         }
         let m: CGFloat = 14
         NSLayoutConstraint.activate([
-            pathLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            pathLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            upButton.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            upButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            pathLabel.centerYAnchor.constraint(equalTo: upButton.centerYAnchor),
+            pathLabel.leadingAnchor.constraint(equalTo: upButton.trailingAnchor, constant: 8),
             pathLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
             left.topAnchor.constraint(equalTo: pathLabel.bottomAnchor, constant: 12),
             left.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
@@ -161,6 +162,12 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
 
     private var showsWholeVolume: Bool { volume != nil && current === root }
 
+    /// ボリュームの最上位を表示しているときだけ、これ以上は上がれない。
+    private var canGoUp: Bool {
+        guard mode == .tree, let current else { return false }
+        return current.parent != nil || (volume == nil && current.name != "/")
+    }
+
     private func render() {
         switch mode {
         case .summary:
@@ -178,9 +185,10 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
             } else {
                 chart.show(Sunburst(node: current),
                            center: CenterText(top: displayName(current), main: bytes(current.size),
-                                              bottom: current === root ? "" : "クリックで上へ"))
+                                              bottom: canGoUp ? "クリックで上へ" : ""))
             }
         }
+        upButton.isEnabled = canGoUp
         warningButton.isHidden = mode != .tree || unreadable == 0
         warningButton.title = "⚠︎ 読めないフォルダが \(unreadable) 個あります"
         updateInfo(nil)
@@ -218,12 +226,12 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
 
     // MARK: スキャン
 
-    func scan(path: String, restoring names: [String] = []) {
+    /// keepingTree を指定すると、中止したときに今の表示へ戻れる。
+    func scan(path: String, restoring names: [String] = [], keepingTree: Bool = false) {
         stopScanner()
         let s = DiskScanner(path: path)
         scanner = s
-        scanPath = path
-        releaseTree()
+        if !keepingTree { releaseTree() }
         mode = .scanning
         rescanButton.title = "中止"
         render()
@@ -248,6 +256,8 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
 
     private func finish(_ result: ScanResult, path: String, names: [String]) {
         reloadVolumes()
+        releaseTree()
+        scanPath = path
         root = result.root
         unreadable = result.unreadable
         volume = volumes.first { $0.path == path }
@@ -299,8 +309,11 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     }
 
     @objc func cancelScan(_ sender: Any?) {
+        guard mode == .scanning else { return }
+        guard root != nil else { return showSummary(nil) }
         stopScanner()
-        showSummary(nil)
+        mode = .tree
+        render()
     }
 
     @objc func showSummary(_ sender: Any?) {
@@ -312,33 +325,20 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     }
 
     @objc func goUp(_ sender: Any?) {
-        guard mode == .tree, let p = current?.parent else { return }
-        current = p
-        render()
+        guard canGoUp, let current else { return }
+        if let p = current.parent {
+            self.current = p
+            render()
+        } else {
+            // スキャンを始めたフォルダより上はまだ読んでいないので、親フォルダを読む。
+            scan(path: (current.name as NSString).deletingLastPathComponent, keepingTree: true)
+        }
     }
 
     @objc func unhideAll(_ sender: Any?) {
         hidden.forEach { $0.unhide() }
         hidden = []
         render()
-    }
-
-    @objc func openApplications(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
-    }
-
-    @objc func emptyTrash(_ sender: Any?) {
-        guard confirm("ゴミ箱を空にしますか?", "ゴミ箱の項目は完全に削除され、元に戻せません。", "ゴミ箱を空にする") else { return }
-        var error: NSDictionary?
-        NSAppleScript(source: "tell application \"Finder\" to if (count items of trash) > 0 then empty trash without warnings")?
-            .executeAndReturnError(&error)
-        if let error {
-            alert("ゴミ箱を空にできませんでした", error[NSAppleScript.errorMessage] as? String ?? "")
-        } else if mode == .tree {
-            rescan(nil)
-        } else {
-            volumesChanged()
-        }
     }
 
     @objc private func explainUnreadable(_ sender: Any?) {
@@ -445,7 +445,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let failure { self.alert("削除できませんでした", failure.localizedDescription) }
-                guard self.root === owner, self.mode == .tree else { return }
+                guard self.root === owner else { return }
                 if failure == nil {
                     // 消した枝の中を表示中なら、残っている親まで戻る。
                     var c = self.current
@@ -458,8 +458,8 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
                     }
                     n.removeFromTree()
                     if let v = self.volume { self.volume = Volume(path: v.path) ?? v }
-                    self.render()
-                } else if n.isDirectory {
+                    if self.mode == .tree { self.render() }
+                } else if n.isDirectory && self.mode == .tree {
                     // 途中まで消えている可能性があるので読み直す。
                     self.rescan(nil)
                 }
@@ -507,7 +507,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(goUp(_:)): return mode == .tree && current?.parent != nil
+        case #selector(goUp(_:)): return canGoUp
         case #selector(cancelScan(_:)): return mode == .scanning
         case #selector(rescan(_:)): return mode != .scanning
         case #selector(unhideAll(_:)): return !hidden.isEmpty
