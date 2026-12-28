@@ -10,6 +10,14 @@ Xcode is not required; the Command Line Tools are enough.
     scripts/build-app.sh   # creates build/Scanner.app
     scripts/test.sh        # runs the tests
 
+## Installing
+
+Quit Scanner if it is running, then copy the app to your Applications folder:
+
+    ditto build/Scanner.app /Applications/Scanner.app
+
+To update, rebuild and run the same command again.
+
 ## Usage
 
 The interface is available in English and Japanese. It follows the system language by default; to change it, choose Scanner > Language (言語). The window and menus switch immediately, and standard macOS panels follow the next time you open the app.
