@@ -25,6 +25,8 @@ To update, rebuild and run the same command again.
 The interface is available in English and Japanese. It follows the system language by default; to change it, choose Scanner > Language (言語). The window and menus switch immediately, and standard macOS panels follow the next time you open the app.
 
 - To scan, click a volume name on the left, choose a folder, or drop a folder on the window.
+- In Finder, right-click a folder and choose Scan with Scanner (it may be in the Services submenu). If it is missing, turn it on in System Settings > Keyboard > Keyboard Shortcuts > Services.
+- To open another window, press ⌘N. Each window scans on its own. Folders opened from Finder or with `open -a Scanner <folder>` get their own window, unless one is still showing the volume list.
 - Hover over a segment to see its path, size, and file count.
 - Click a folder to zoom in. Click the Up button (⌘↑) or the center circle to go up one level.
 - Going above the folder where the scan started scans the parent folder. If you cancel that scan, the previous view comes back.

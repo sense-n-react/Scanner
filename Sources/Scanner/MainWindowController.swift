@@ -24,6 +24,11 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     private var scanner: DiskScanner?
     private var timer: Timer?
 
+    var onClose: ((MainWindowController) -> Void)?
+
+    /// まだ何もスキャンしていない(全ボリュームの一覧を表示している)。
+    var isIdle: Bool { mode == .summary && window?.attachedSheet == nil }
+
     private let chart = ChartView()
     private let pathLabel = NSTextField(labelWithString: "")
     private let sizeLabel = NSTextField(labelWithString: "")
@@ -39,10 +44,11 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "Scanner"
+        w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 640, height: 480)
         w.center()
         super.init(window: w)
+        // 同じ名前は 1 つのウインドウしか使えない。2 つ目以降は AppDelegate が位置を決める。
         w.setFrameAutosaveName("Main")
         w.delegate = self
         buildUI()
@@ -61,6 +67,14 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    func windowWillClose(_ notification: Notification) {
+        stopScanner()
+        releaseTree()
+        mode = .summary
+        window?.setFrameAutosaveName("")
+        onClose?(self)
+    }
 
     // MARK: 画面
 
@@ -190,6 +204,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         updateTitles()
         switch mode {
         case .summary:
+            window?.title = "Scanner"
             let total = volumes.reduce(0) { $0 + $1.total }
             chart.show(Sunburst(volumes: volumes),
                        center: CenterText(top: L("合計", "Total"), main: bytes(total), bottom: L("全ボリューム", "All Volumes")))
@@ -197,6 +212,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
             chart.show(Sunburst(), center: CenterText(top: L("スキャン中", "Scanning")))
         case .tree:
             guard let current else { return }
+            window?.title = showsWholeVolume ? volume!.name : displayName(current)
             if showsWholeVolume, let volume {
                 chart.show(Sunburst(node: current, free: volume.free, other: otherBytes),
                            center: CenterText(top: volume.name, main: bytes(volume.total),
@@ -252,6 +268,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         if !keepingTree { releaseTree() }
         mode = .scanning
         render()
+        window?.title = volumes.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
         setInfo(path, "", "")
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in

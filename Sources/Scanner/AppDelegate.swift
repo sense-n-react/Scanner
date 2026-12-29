@@ -2,14 +2,18 @@ import AppKit
 import ScannerCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let main = MainWindowController()
+    /// 開いているウインドウ。閉じたら外して、スキャン結果ごと解放する。
+    private var controllers: [MainWindowController] = []
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = makeMenu()
+        NSWindow.allowsAutomaticWindowTabbing = false
+        installMenu()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        main.showWindow(nil)
+        NSApp.servicesProvider = self
+        // フォルダを渡されて起動したときは、すでにウインドウがある。
+        if controllers.isEmpty { newWindow(nil) }
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -17,7 +21,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Finder や Dock アイコンへのドロップで渡されたフォルダをスキャンする。
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let url = urls.first(where: { $0.hasDirectoryPath }) { main.scan(path: url.path) }
+        openFolders(urls.filter(\.hasDirectoryPath))
+    }
+
+    // MARK: ウインドウ
+
+    @objc func newWindow(_ sender: Any?) { makeWindow().showWindow(nil) }
+
+    private func makeWindow() -> MainWindowController {
+        let front = NSApp.orderedWindows.first { $0.windowController is MainWindowController }
+        let c = MainWindowController()
+        if let front, let w = c.window, !front.styleMask.contains(.fullScreen) {
+            // 手前のウインドウと同じ大きさで、少しずらして置く。
+            w.setFrame(front.frame, display: false)
+            let next = w.cascadeTopLeft(from: NSPoint(x: front.frame.minX, y: front.frame.maxY))
+            _ = w.cascadeTopLeft(from: next)
+        }
+        c.onClose = { [weak self] closed in
+            // 閉じる処理の途中で解放しないよう、次の周回で外す。
+            DispatchQueue.main.async { self?.controllers.removeAll { $0 === closed } }
+        }
+        controllers.append(c)
+        return c
+    }
+
+    /// フォルダごとに 1 つのウインドウで開く。まだ何もスキャンしていないウインドウがあれば、それを使う。
+    private func openFolders(_ urls: [URL]) {
+        for url in urls {
+            let c = controllers.first(where: \.isIdle) ?? makeWindow()
+            c.showWindow(nil)
+            c.scan(path: url.path)
+        }
+    }
+
+    /// Finder の右クリックメニュー(サービス)から呼ばれる。名前は Info.plist の NSMessage と対応する。
+    @objc func scanFolder(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        let folders = (urls ?? []).filter(\.hasDirectoryPath)
+        guard !folders.isEmpty else {
+            error.pointee = L("フォルダが選択されていません。", "No folder is selected.") as NSString
+            return
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        openFolders(folders)
     }
 
     /// どちらの言語が表示されていても見つけられるよう、項目名は両方の言語で出す。
@@ -41,8 +87,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func selectLanguage(_ sender: NSMenuItem) {
         AppLanguage.select((sender.representedObject as? String).flatMap(Language.init(rawValue:)))
-        NSApp.mainMenu = makeMenu()
-        main.languageChanged()
+        installMenu()
+        controllers.forEach { $0.languageChanged() }
+    }
+
+    private func installMenu() {
+        let menu = makeMenu()
+        NSApp.mainMenu = menu
+        // 開いているウインドウの一覧を「ウインドウ」メニューに出す。
+        NSApp.windowsMenu = menu.items.last?.submenu
     }
 
     private func makeMenu() -> NSMenu {
@@ -71,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item(L("Scanner を終了", "Quit Scanner"), #selector(NSApplication.terminate(_:)), "q"),
         ])
         add(L("ファイル", "File"), [
+            item(L("新規ウインドウ", "New Window"), #selector(newWindow(_:)), "n"),
             item(L("フォルダを選択…", "Choose Folder…"), #selector(W.chooseFolder(_:)), "o"),
             item(L("再スキャン", "Rescan"), #selector(W.rescan(_:)), "r"),
             item(L("スキャンを中止", "Stop Scanning"), #selector(W.cancelScan(_:)), "."),
@@ -84,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         add(L("ウインドウ", "Window"), [
             item(L("しまう", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(L("すべてを手前に移動", "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))),
         ])
         return bar
     }

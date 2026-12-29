@@ -10,6 +10,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/Scanner" "$APP/Contents/MacOS/Scanner"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
+cp -R scripts/en.lproj scripts/ja.lproj "$APP/Contents/Resources/"
 [ -f build/AppIcon.icns ] && [ build/AppIcon.icns -nt scripts/make-icon.swift ] || {
     swift scripts/make-icon.swift build/AppIcon.iconset
     iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
