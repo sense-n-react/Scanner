@@ -31,7 +31,7 @@ private func duBytes(_ path: String) throws -> Int64 {
 @Test func scanMatchesDu() throws {
     try withTree { root in
         let r = try #require(DiskScanner(path: root.path).run())
-        #expect(r.unreadable == 0)
+        #expect(r.unreadable.isEmpty)
         #expect(r.root.fileCount == 5) // 3 ファイル + ハードリンク + シンボリックリンク
         #expect(r.root.size == (try duBytes(root.path)))
         #expect(r.root.children.first?.name == "a")
@@ -40,12 +40,12 @@ private func duBytes(_ path: String) throws -> Int64 {
     }
 }
 
-@Test func unreadableFolderIsCounted() throws {
+@Test func unreadableFoldersAreListed() throws {
     try withTree { root in
         let b = root.appendingPathComponent("b").path
         chmod(b, 0)
         defer { chmod(b, 0o755) }
-        #expect(DiskScanner(path: root.path).run()?.unreadable == 1)
+        #expect(DiskScanner(path: root.path).run()?.unreadable == [b])
     }
 }
 

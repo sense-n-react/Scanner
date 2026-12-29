@@ -20,7 +20,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     /// スキャン対象がボリューム全体のときだけ設定する。
     private var volume: Volume?
     private var hidden: [Node] = []
-    private var unreadable = 0
+    private var unreadable: [String] = []
     private var scanner: DiskScanner?
     private var timer: Timer?
 
@@ -190,8 +190,8 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         upButton.title = L("上へ", "Up")
         upButton.toolTip = L("ひとつ上のフォルダへ戻る(⌘↑)", "Go up one folder (⌘↑)")
         chooseButton.title = L("フォルダを選択…", "Choose Folder…")
-        warningButton.title = L("⚠︎ 読めないフォルダが \(unreadable) 個あります",
-                                "⚠︎ \(unreadable) unreadable folder\(unreadable == 1 ? "" : "s")")
+        warningButton.title = L("⚠︎ 読めないフォルダが \(unreadable.count) 個あります",
+                                "⚠︎ \(unreadable.count) unreadable folder\(unreadable.count == 1 ? "" : "s")")
     }
 
     /// 表示言語を切り替えたあとに呼ぶ。スキャン結果や表示中のフォルダはそのまま残る。
@@ -224,7 +224,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
             }
         }
         upButton.isEnabled = canGoUp
-        warningButton.isHidden = mode != .tree || unreadable == 0
+        warningButton.isHidden = mode != .tree || unreadable.isEmpty
         updateInfo(nil)
     }
 
@@ -298,7 +298,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         current = result.root.descend(names)
         mode = .tree
         render()
-        if result.root.children.isEmpty && result.unreadable > 0 {
+        if result.root.children.isEmpty && !result.unreadable.isEmpty {
             alert(L("フォルダを読めませんでした", "Could not read the folder"), L("\(path) を開く権限がありません。", "You do not have permission to open \(path)."))
         }
     }
@@ -317,7 +317,7 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
         current = nil
         volume = nil
         hidden = []
-        unreadable = 0
+        unreadable = []
         DispatchQueue.global(qos: .utility).async { withExtendedLifetime(old) {} }
     }
 
@@ -375,17 +375,43 @@ final class MainWindowController: NSWindowController, NSMenuItemValidation, NSWi
     }
 
     @objc private func explainUnreadable(_ sender: Any?) {
+        let n = unreadable.count
         let a = NSAlert()
-        a.messageText = L("\(unreadable) 個のフォルダを読めませんでした", "Could not read \(unreadable) folder\(unreadable == 1 ? "" : "s")")
+        a.messageText = L("\(n) 個のフォルダを読めませんでした", "Could not read \(n) folder\(n == 1 ? "" : "s")")
         a.informativeText = L(
-            "macOS が保護しているフォルダです。「システム設定 > プライバシーとセキュリティ > フルディスクアクセス」で Scanner を許可して起動し直すと、読める範囲が広がります。",
-            "macOS protects these folders. To read more of them, allow Scanner in System Settings > Privacy & Security > Full Disk Access, then reopen it.")
-        a.addButton(withTitle: L("設定を開く", "Open Settings"))
+            "中のサイズは合計に含まれていません。「システム設定 > プライバシーとセキュリティ > フルディスクアクセス」で Scanner を許可して起動し直すと、読める範囲が広がります。",
+            "Their contents are not included in the totals. To read more of them, allow Scanner in System Settings > Privacy & Security > Full Disk Access, then reopen it.")
+        let list = pathList(unreadable)
+        let text = list.documentView as! NSTextView
+        a.accessoryView = list
         a.addButton(withTitle: L("閉じる", "Close"))
-        if a.runModal() == .alertFirstButtonReturn {
+        a.addButton(withTitle: L("設定を開く", "Open Settings"))
+        // 開くときに一覧へフォーカスが移ると中央までスクロールするので、開いてから選択できるようにする。
+        text.isSelectable = false
+        a.beginSheetModal(for: window!) { response in
+            guard response == .alertSecondButtonReturn else { return }
             NSWorkspace.shared.open(URL(string:
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
         }
+        text.isSelectable = true
+    }
+
+    /// 1 行に 1 つのパスを並べる。選択してコピーでき、長いパスは横にスクロールする。
+    private func pathList(_ paths: [String]) -> NSScrollView {
+        let scroll = NSTextView.scrollableTextView()
+        scroll.frame = NSRect(x: 0, y: 0, width: 520, height: 220)
+        scroll.borderType = .bezelBorder
+        scroll.hasHorizontalScroller = true
+        let text = scroll.documentView as! NSTextView
+        text.isEditable = false
+        text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        let unlimited = CGFloat.greatestFiniteMagnitude
+        text.isHorizontallyResizable = true
+        text.maxSize = NSSize(width: unlimited, height: unlimited)
+        text.textContainer?.widthTracksTextView = false
+        text.textContainer?.size = NSSize(width: unlimited, height: unlimited)
+        text.string = paths.joined(separator: "\n")
+        return scroll
     }
 
     private func click(_ target: ChartTarget) {

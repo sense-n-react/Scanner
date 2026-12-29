@@ -131,6 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .separator(),
             item(L("ウインドウを閉じる", "Close Window"), #selector(NSWindow.performClose(_:)), "w"),
         ])
+        add(L("編集", "Edit"), [
+            item(L("コピー", "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(L("すべてを選択", "Select All"), #selector(NSText.selectAll(_:)), "a"),
+        ])
         add(L("表示", "View"), [
             item(L("上のフォルダへ", "Enclosing Folder"), #selector(W.goUp(_:)), up),
             item(L("全ボリュームの一覧", "All Volumes"), #selector(W.showSummary(_:)), "0"),

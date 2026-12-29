@@ -40,6 +40,7 @@ Folders are drawn in stronger colors and files in paler ones. When a whole volum
 - Hard links are counted once. APFS clones cannot be told apart, so they are counted more than once.
 - Symbolic links are not followed, and scans do not cross into other volumes.
 - Items smaller than 0.12% of the total are not drawn, but they are included in the totals.
+- Folders that cannot be read count as almost nothing, so totals may be too small. Click the warning at the bottom of the window to list them.
 - Reading every folder requires Full Disk Access (System Settings > Privacy & Security > Full Disk Access). The app is ad-hoc signed, so you may need to grant access again after rebuilding.
 
 ## License

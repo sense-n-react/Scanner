@@ -9,8 +9,8 @@ public struct ScanProgress {
 
 public struct ScanResult {
     public let root: Node
-    /// 権限などの理由で読めなかったフォルダ数。
-    public let unreadable: Int
+    /// 権限などの理由で読めなかったフォルダのパス(名前順)。
+    public let unreadable: [String]
 }
 
 /// getattrlistbulk を複数スレッドで回してフォルダツリーを読む。
@@ -37,7 +37,7 @@ public final class DiskScanner {
     private var cancelled = false
     private var seenLinks = Set<FileKey>()
     private var state = ScanProgress()
-    private var unreadable = 0
+    private var unreadable: [String] = []
     private var allowedDevices = Set<Int32>()
 
     public init(path: String) { rootPath = path }
@@ -84,7 +84,7 @@ public final class DiskScanner {
         group.wait()
         if cancelled { return nil }
         root.aggregate()
-        return ScanResult(root: root, unreadable: unreadable)
+        return ScanResult(root: root, unreadable: unreadable.sorted())
     }
 
     private func work() {
@@ -127,7 +127,7 @@ public final class DiskScanner {
                 }
                 stack.append(contentsOf: subdirs)
             } else {
-                unreadable += 1
+                unreadable.append(path)
             }
             state.currentPath = path
             active -= 1
